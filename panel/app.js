@@ -113,8 +113,8 @@
   }
   const formatYeni = () => (localStorage.getItem(K.format) || 'yeni') === 'yeni';
   // Basılacak HTML: yeni şablon yalnızca fiş doğrulandıysa; aksi hâlde sistemin fişi aynen
-  function basilacak(f, emsal) {
-    if (formatYeni() && f.r.dogrulandi) return { html: SABLON.render(f.r, { emsal }), yeni: true };
+  function basilacak(f, yontem) {
+    if (formatYeni() && f.r.dogrulandi) return { html: SABLON.render(f.r, { yontem: yontem || '' }), yeni: true };
     return { html: f.html, yeni: false };
   }
 
@@ -156,7 +156,7 @@
         h('a', { class: 'nav' + (aktif === 'bina' ? ' on' : ''), href: '#/' }, svg(IC.bina), 'Binalar ve dönemler'),
         h('a', { class: 'nav' + (aktif === 'gecmis' ? ' on' : ''), href: '#/gecmis' }, svg(IC.gecmis), 'Geçmiş dönemler'),
         h('a', { class: 'nav' + (aktif === 'okuai' ? ' on' : ''), href: '#/okuai' }, svg(IC.ai), 'OKUAI asistan'),
-        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.3'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
+        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.4'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
       h('div', { class: 'main' },
         h('header', { class: 'top' }, crumbEl, h('div', { class: 'top__right' }, kim, h('button', { class: 'btn btn--sm', onclick: () => cikis() }, svg(IC.cik), 'Çıkış'))),
         h('main', { class: 'content' }, icerik))));
@@ -278,9 +278,10 @@
   function yazdirAlani(pid, D) {
     const A = S.daireler[pid];
     const secili = new Set(A.map(a => a.id));
-    const emsal = new Set();
+    const yontem = new Map();   // daire id → paylaşım yöntemi (fişteki not ve formül)
     let durdur = false, calisiyor = false;
     const ara = h('input', { class: 'input', type: 'search', placeholder: 'Blok, daire no veya ad soyad ara', 'aria-label': 'Daire ara' });
+    const topluSec = h('select', { class: 'input', style: 'height:34px;padding:4px 8px;font-size:13px;min-width:210px', 'aria-label': 'Toplu paylaşım yöntemi' }, ...SABLON.YONTEMLER.map(([v, ad]) => h('option', { value: v }, v ? ad : 'Yöntem notu yok')));
     const yaziciSec = h('select', { class: 'input', 'aria-label': 'Yazıcı' });
     const tumu = h('input', { type: 'checkbox', 'aria-label': 'Görünenlerin hepsini seç' });
     const sayac = h('span', { class: 'muted' });
@@ -304,12 +305,12 @@
       tumu.checked = g.length > 0 && g.every(a => secili.has(a.id));
       tbody.replaceChildren(...(g.length ? g.map(a => {
         const cb = h('input', { type: 'checkbox', checked: secili.has(a.id), 'aria-label': `${a.block} / ${a.no} seç`, onchange: e => { e.target.checked ? secili.add(a.id) : secili.delete(a.id); durumCiz(); tr.className = 'row' + (secili.has(a.id) ? ' sel' : ''); } });
-        const em = h('input', { type: 'checkbox', checked: emsal.has(a.id), 'aria-label': `${a.block} / ${a.no} emsal notu`, onchange: e => { e.target.checked ? emsal.add(a.id) : emsal.delete(a.id); } });
+        const em = h('select', { class: 'input', style: 'height:34px;padding:4px 8px;font-size:13px;min-width:190px', 'aria-label': `${a.block} / ${a.no} paylaşım yöntemi`, onchange: e => { e.target.value ? yontem.set(a.id, e.target.value) : yontem.delete(a.id); tabloCiz(); } }, ...SABLON.YONTEMLER.map(([v, ad]) => h('option', { value: v, selected: (yontem.get(a.id) || '') === v }, v ? ad : 'Yöntem notu yok')));
         const f = S.fisler[fisKey(pid, a.id)];
         const tr = h('tr', { class: 'row' + (secili.has(a.id) ? ' sel' : '') },
           h('td', { style: 'width:36px' }, cb), h('td', null, h('b', null, `${a.block || ''} / ${a.no || ''}`)), h('td', { class: 'name' }, a.fullName || ''),
-          h('td', null, f ? h('span', { class: 'chip ' + (f.r.dogrulandi ? 'chip--ok' : 'chip--warn') }, f.r.dogrulandi ? 'Yeni formata uygun' : 'Sistem formatı basılır') : h('span', { class: 'muted' }, '—'), f && f.r.dogrulandi && SABLON.asgariNot && SABLON.asgariNot(f.r) && !emsal.has(a.id) ? h('span', { class: 'chip', style: 'margin-left:6px', title: 'Isınma tüketimi 0; fişe otomatik asgari ısınma notu eklenir' }, 'Asgari ısınma notu') : null),
-          h('td', { title: 'Sayacı okunamayan dairenin fişine "Sayaç okunamadı · bina ortalaması" notu ekler' }, h('label', { class: 'check' }, em, 'Emsal notu')),
+          h('td', null, f ? h('span', { class: 'chip ' + (f.r.dogrulandi ? 'chip--ok' : 'chip--warn') }, f.r.dogrulandi ? 'Yeni formata uygun' : 'Sistem formatı basılır') : h('span', { class: 'muted' }, '—'), f && f.r.dogrulandi && SABLON.asgariNot && SABLON.asgariNot(f.r) && !['ortalama', 'otoemsal', 'enyuksek', 'asgari', 'gecenyil'].includes(yontem.get(a.id)) ? h('span', { class: 'chip', style: 'margin-left:6px', title: 'Isınma tüketimi 0; fişe otomatik asgari ısınma notu eklenir' }, 'Asgari ısınma notu') : null),
+          h('td', { title: 'Konsolda bu daire için seçilen paylaşım yöntemi; fişe o yöntemin notu ve hesabı basılır' }, em),
           h('td', { class: 'n' }, h('button', { class: 'btn btn--sm', onclick: () => onizle([a]) }, 'Önizle')));
         return tr;
       }) : [h('tr', null, h('td', { colspan: 6, class: 'empty' }, 'Aramaya uygun daire yok.'))]));
@@ -338,7 +339,7 @@
         ilerleme.style.width = Math.round(i / liste.length * 100) + '%';
         try {
           const f = await fisAl(pid, a.id, true);
-          const b = basilacak(f, emsal.has(a.id));
+          const b = basilacak(f, yontem.get(a.id));
           if (!b.yeni) sistem++;
           const ok = await window.printerApi.printHtml(b.html, S.printer);
           if (!ok) throw new Error('Yazıcı işi kabul etmedi');
@@ -374,7 +375,7 @@
         frame.srcdoc = '<p style="font:14px sans-serif;padding:16px">Yükleniyor…</p>';
         try {
           const f = await fisAl(pid, a.id, true);
-          const b = basilacak(f, emsal.has(a.id));
+          const b = basilacak(f, yontem.get(a.id));
           frame.srcdoc = b.html;
           if (formatYeni() && b.yeni && f.r.duzeltme) uyari.append(h('div', { class: 'note' }, f.r.duzeltme));
           if (formatYeni() && !b.yeni) uyari.append(h('div', { class: 'note note--warn' }, 'Bu fiş yeni formatta okunamadı; sistemin kendi fişi basılacak. Eksik: ' + (f.r.eksik.join(', ') || 'toplam tutmadı')));
@@ -399,9 +400,10 @@
     tabloCiz();
     return h('div', { class: 'card' },
       h('div', { class: 'tbar' }, ara, h('label', { class: 'check' }, tumu, 'Görünenleri seç'), sayac, h('span', { style: 'flex:1' }), fmtSeg, h('label', { class: 'check' }, 'Yazıcı ', yaziciSec)),
+      h('div', { class: 'tbar' }, h('span', { class: 'muted', style: 'font-size:13px' }, 'Hepsine aynı yöntemi ata:'), topluSec, h('button', { class: 'btn btn--sm', onclick: () => { const v = topluSec.value; hedef().forEach(a => v ? yontem.set(a.id, v) : yontem.delete(a.id)); tabloCiz(); toast(`${hedef().length} daireye uygulandı`); } }, 'Seçili dairelere uygula'), h('span', { class: 'muted', style: 'font-size:12px' }, 'Konsolda seçtiğiniz yöntemi işaretleyin; fişe o yöntemin notu ve hesabı basılır. Tüketimi 0 olan dairelere asgari ısınma notu otomatik basılır.')),
       h('div', { class: 'tbar' }, h('span', { class: 'muted', style: 'font-size:13px' }, 'Yeni formatta değerler sistem fişinden aynen alınır; fiş okunamazsa sistemin kendi fişi basılır.'), h('span', { style: 'flex:1' }), durBtn, onizleBtn, yazBtn),
       ilerSatir, bilgi.childNodes.length ? bilgi : h('div', { style: 'padding:0 16px' }, bilgi),
-      h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Blok / daire'), h('th', null, 'Ad soyad'), h('th', null, 'Fiş'), h('th', null, 'Not'), h('th', null, ''))), tbody)));
+      h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Blok / daire'), h('th', null, 'Ad soyad'), h('th', null, 'Fiş'), h('th', null, 'Paylaşım yöntemi (fiş notu)'), h('th', null, ''))), tbody)));
   }
 
   /* ---------- dönem analizi + OKUAI ---------- */

@@ -73,6 +73,27 @@
 
   // Otomatik not: ısınma tüketimi 0 ve payın tamamı 15&nbsp;°C asgari ısınmadan (fark bedeli > 0) → yalnız ısıtma döneminde oluşur
   const asgariNot = r => !(r.isinmaKwh > 0) && r.farkTl > 0.004;
+  // Paylaşım yöntemine göre sakin notu (konsoldaki "Paylaşım Yöntemi Seçimi" ile aynı seçenekler)
+  const YONTEMLER = [
+    ['', 'Yöntem notu yok'], ['okunan', 'Okunan değer üzerinden'], ['ortalama', 'Bina ortalamasından'], ['otoemsal', 'Otomatik emsal'],
+    ['enyuksek', 'Binadaki en yüksek değerden'], ['asgari', 'En düşük değer (15 °C)'], ['gecenyil', 'Geçen yılın aynı dönemi']
+  ];
+  const BILGI = 'Bilgi: 0850 242 04 61';
+  const sayiTr = (x, d) => (Math.round(x * 100) / 100).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Hesap satırı fişin kendi rakamlarından: daire m² × (daire kWh ÷ m²) = daire kWh. Rakam yoksa satır basılmaz.
+  function hesapM2(r) { return r.m2 > 0 && r.isinmaKwh > 0 ? `Hesap: ${sayiTr(r.m2, 0)} m² × ${sayiTr(r.isinmaKwh / r.m2, 2)} kWh/m² ≈ ${sayiTr(r.isinmaKwh, 2)} kWh` : ''; }
+  function notKutu(bas, govde, hesap, son) { return `<div class="okf-emsal okf-blk"><div class="okf-b">${bas}</div>${govde}${hesap ? `<div style="margin:${m(4)} 0;font-weight:700">${e(hesap)}</div>` : ' '}${son} ${BILGI}</div>`; }
+  function yontemNotu(r, o) {
+    const y = o.yontem || (o.emsal ? 'ortalama' : '');
+    const degis = 'Sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz.';
+    if (y === 'ortalama' || y === 'otoemsal') return notKutu('SAYAÇ OKUNAMADI · BİNA ORTALAMASI', 'Sayacınız bu dönem okunamadığı için tüketiminiz, Yönetmeliğin 11. maddesi ve site yönetiminizin onayı uyarınca binanın m² başına ortalama tüketimi esas alınarak belirlenmiştir.', hesapM2(r), degis);
+    if (y === 'enyuksek') return notKutu('SAYAÇ DEĞİŞTİRİLMEDİ · EN YÜKSEK TÜKETİM', 'Sayacınızın değiştirilmesi daha önce bildirilmesine rağmen değişim yapılmadığı için tüketiminiz, site yönetiminizin onayıyla binadaki en yüksek m² başına tüketim esas alınarak belirlenmiştir.', hesapM2(r), 'Fazla ödeme yapmamak için sayacınızı en kısa sürede değiştirmenizi öneririz.');
+    if (y === 'gecenyil') return notKutu('SAYAÇ OKUNAMADI · GEÇEN YIL AYNI DÖNEM', 'Sayacınız bu dönem okunamadığı için tüketiminiz, site yönetiminizin onayıyla dairenizin geçen yılın aynı dönemindeki tüketimi esas alınarak belirlenmiştir.', r.isinmaKwh > 0 ? `Esas alınan tüketim: ${sayiTr(r.isinmaKwh, 2)} kWh` : '', degis);
+    if (y === 'asgari') return notKutu('ASGARİ ISINMA ESAS ALINDI', 'Sayacınızdan bu dönem değer alınamadığı için ısınma payınız, Yönetmelik gereği binanız için onaylanan yöntemle 15&nbsp;°C asgari ısınma esas alınarak belirlenmiştir.', r.t.asgariFark && /\d/.test(r.t.asgariFark) ? `Hesap: asgari ısınma ${r.t.asgariFark}` : '', 'Dairenizde ısınma kullandığınız hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz.');
+    // '' veya 'okunan': tüketim 0 ve pay tamamen 15 °C'den geliyorsa otomatik not
+    if (asgariNot(r)) return notKutu('ISINMA TÜKETİMİ ÖLÇÜLMEDİ · ASGARİ ISINMA', 'Bu dönem sayacınızda ısınma tüketimi ölçülmemiştir. Isınma payınız, Yönetmelik gereği binanız için onaylanan yöntemle 15&nbsp;°C asgari ısınma esas alınarak belirlenmiştir.', '', 'Dairenizde ısınma kullandığınız hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz.');
+    return '';
+  }
   function render(r, opts) {
     const t = r.t, o = opts || {};
     const donem = t.donemBaslik || t.donem;
@@ -97,7 +118,7 @@ ${satir('Sıcak su', t.sicakTl || '0,00 ₺', 'okf-b')}${t.sicakM3 && r.sicakTl 
 ${satir('Soğuk su', t.sogukTl || '0,00 ₺', 'okf-b')}${t.sogukM3 && r.sogukTl > 0 ? alt(carpim(t.sogukM3, t.sogukBirim)) : ''}
 ${t.hizmetTl ? satir('Hizmet bedeli', t.hizmetTl, 'okf-b') : ''}${t.digerTl && (!t.hizmetTl || Math.abs(r.digerTl - r.hizmetTl) > 0.004) ? satir('Diğer giderler (toplam)', t.digerTl) : ''}
 <div class="okf-r okf-b" style="border-top:${m(3)} solid #000;margin-top:${m(6)};padding-top:${m(6)};font-size:${m(26)}"><span>TOPLAM</span><span class="okf-l"></span><span class="okf-n">${e(t.odenecek)}</span></div></div>
-${o.emsal ? `<div class="okf-emsal okf-blk"><div class="okf-b">SAYAÇ OKUNAMADI · BİNA ORTALAMASI</div>Sayacınız bu dönem okunamadığı için gider payınız, Yönetmeliğin 11. maddesi ve site yönetiminizin onayı uyarınca binanın metrekare başına ortalama tüketimi esas alınarak belirlenmiştir. Sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz. Bilgi: 0850 242 04 61</div>` : (asgariNot(r) ? `<div class="okf-emsal okf-blk"><div class="okf-b">ISINMA TÜKETİMİ ÖLÇÜLMEDİ · ASGARİ ISINMA</div>Bu dönem sayacınızda ısınma tüketimi ölçülmemiştir. Isınma payınız, Yönetmelik gereği binanız için onaylanan yöntemle 15&nbsp;°C asgari ısınma esas alınarak belirlenmiştir. Dairenizde ısınma kullandığınız hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz. Bilgi: 0850 242 04 61</div>` : '')}
+${yontemNotu(r, o)}
 <div class="okf-blk"><div class="okf-h">SAYAÇ BİLGİSİ</div><table class="okf-t"><tr><th>No</th><th>Tip</th><th>İlk Endeks</th><th>Son Endeks</th></tr>${sayacSatir}</table></div>
 ${bina ? `<div class="okf-blk" style="font-size:${m(19)}"><div class="okf-h">BİNA VE DÖNEM BİLGİLERİ</div>${bina}</div>` : ''}
 <div class="okf-kutu okf-ai"><div style="width:${m(130)};flex:none">${ROBOT}<div class="okf-pill">OKUAI</div></div><div class="okf-vr"></div><div style="flex:1"><div class="okf-baslik">OKUAI • DİJİTAL ASİSTAN</div><div style="font-size:${m(20)}">Faturalarınız ve sayaç işlemleriniz hakkında bilgi almak, merak ettiklerinize kolayca yanıt bulmak için <b>OKUAI yanınızda.</b></div></div></div>
@@ -112,5 +133,5 @@ ${bina ? `<div class="okf-blk" style="font-size:${m(19)}"><div class="okf-h">Bİ
     return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${e(r.baslikEtiketi || 'Isı Giderleri Paylaşım Bildirimi')}</title><style>${r.basStil || ''}</style><style>${css()}</style></head><body>${govde}</body></html>`;
   }
 
-  root.OKUPAY_SABLON = { render, okuaiAdres, asgariNot };
+  root.OKUPAY_SABLON = { render, okuaiAdres, asgariNot, YONTEMLER };
 })(typeof self !== 'undefined' ? self : this);
