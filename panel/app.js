@@ -60,6 +60,7 @@
   }
   const svg = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = d; return s; };
   const IC = {
+    gecmis: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
     bina: '<path d="M3 21h18M5 21V5l7-3v19M19 21V9l-7-3"/><path d="M9 9h.01M9 13h.01M9 17h.01"/>',
     ai: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5c1.5 1 3.5 1 5 0"/>',
     cik: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -137,7 +138,9 @@
     let m;
     if ((m = r.match(/^\/bina\/(\d+)$/))) return kabuk('bina', donemlerEkrani(+m[1]));
     if ((m = r.match(/^\/donem\/(\d+)(?:\/(\w+))?$/))) return kabuk('bina', donemEkrani(+m[1], m[2] || 'yazdir'));
-    if (r === '/okuai') return kabuk('okuai', okuaiEkrani());
+    if (r === '/okuai') return kabuk('okuai', okuaiEkrani('analiz'));
+    if (r === '/okuai/sor') return kabuk('okuai', okuaiEkrani('sor'));
+    if (r === '/gecmis') return kabuk('gecmis', gecmisEkrani());
     return kabuk('bina', binalarEkrani());
   }
 
@@ -151,8 +154,9 @@
         h('div', { class: 'brand' }, h('img', { src: './logo.svg', alt: '' }), 'OKUPAY'),
         h('div', { class: 'side__sec' }, 'Yönetim'),
         h('a', { class: 'nav' + (aktif === 'bina' ? ' on' : ''), href: '#/' }, svg(IC.bina), 'Binalar ve dönemler'),
+        h('a', { class: 'nav' + (aktif === 'gecmis' ? ' on' : ''), href: '#/gecmis' }, svg(IC.gecmis), 'Geçmiş dönemler'),
         h('a', { class: 'nav' + (aktif === 'okuai' ? ' on' : ''), href: '#/okuai' }, svg(IC.ai), 'OKUAI asistan'),
-        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.0'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
+        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.1'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
       h('div', { class: 'main' },
         h('header', { class: 'top' }, crumbEl, h('div', { class: 'top__right' }, kim, h('button', { class: 'btn btn--sm', onclick: () => cikis() }, svg(IC.cik), 'Çıkış'))),
         h('main', { class: 'content' }, icerik))));
@@ -584,9 +588,157 @@
     uret();
   }
 
+  /* ---------- Geçmiş dönemler: bina dönem listesi + daire geçmişi ---------- */
+  function gecmisEkrani() {
+    crumb([{ ad: 'Geçmiş dönemler' }]);
+    S.gecmisSec = S.gecmisSec || {};
+    const binaSec = h('select', { class: 'input', 'aria-label': 'Bina', style: 'min-width:220px' });
+    const daireSec = h('select', { class: 'input', 'aria-label': 'Daire', style: 'min-width:200px' });
+    const adetSec = h('select', { class: 'input', 'aria-label': 'Kaç dönem' }, ...[6, 12, 24].map(n => h('option', { value: n, selected: n === 12 }, `Son ${n} dönem`)));
+    const getirBtn = h('button', { class: 'btn btn--p' }, 'Daire geçmişini getir');
+    const liste = h('div'), gecmis = h('div');
+    let P = [];
+    async function binaYukle() {
+      const bid = +binaSec.value; S.gecmisSec.bid = bid; liste.replaceChildren(h('p', { class: 'muted' }, 'Dönemler yükleniyor…')); gecmis.replaceChildren(); daireSec.replaceChildren();
+      try {
+        P = await donemlerAl(bid);
+        const ad = (S.bina[bid] && S.bina[bid].name) || ('Bina #' + bid);
+        const onayli = P.filter(p => p.isAccepted).length;
+        liste.replaceChildren(h('div', { class: 'card' },
+          h('div', { class: 'tbar' }, h('b', null, `${ad} · ${P.length} dönem`), h('span', { class: 'muted' }, `${onayli} onaylı · ${P.length - onayli} bekliyor`)),
+          P.length ? h('div', { class: 'tbl-wrap', style: 'max-height:420px' }, h('table', null,
+            h('thead', null, h('tr', null, h('th', null, 'Dönem'), h('th', null, 'Fatura tarihi'), h('th', null, 'Son ödeme'), h('th', null, 'Durum'), h('th', null, ''))),
+            h('tbody', null, P.map(p => { const ac = sek => () => { S.donem[p.id] = Object.assign({}, p, { binaAd: ad, binaId: bid }); git('/donem/' + p.id + (sek ? '/' + sek : '')); };
+              return h('tr', { class: 'row' }, h('td', null, h('b', null, p.name || ('Dönem #' + p.id))), h('td', null, tarih(p.invoiceDate)), h('td', null, tarih(p.lastPayDate)),
+                h('td', null, h('span', { class: 'chip ' + (p.isAccepted ? 'chip--ok' : 'chip--warn') }, p.isAccepted ? 'Onaylı' : 'Bekliyor')),
+                h('td', { class: 'n' }, h('button', { class: 'btn btn--sm', onclick: ac('analiz') }, 'Analiz · OKUAI'), ' ', h('button', { class: 'btn btn--sm', onclick: ac('') }, 'Fişler'))); })))) : h('div', { class: 'empty' }, 'Bu binada dönem yok.')));
+        if (P.length) {
+          const son = P[0];
+          if (!S.daireler[son.id]) S.daireler[son.id] = (await api.daireler(son.id)).slice().sort(daireSira);
+          daireSec.replaceChildren(...S.daireler[son.id].map(a => h('option', { value: `${a.block}|${a.no}`, selected: `${a.block}|${a.no}` === S.gecmisSec.daire }, `${a.block || ''} / ${a.no || ''}${a.fullName ? ' · ' + a.fullName : ''}`)));
+        }
+      } catch (e) { liste.replaceChildren(h('div', { class: 'note note--err' }, 'Dönemler yüklenemedi. ' + e.message)); }
+    }
+    async function daireGecmisi() {
+      const [blok, no] = String(daireSec.value || '').split('|'); if (!blok && !no) return;
+      S.gecmisSec.daire = daireSec.value;
+      const secP = P.slice(0, +adetSec.value);
+      const sat = []; let durdur = false;
+      const ilerleme = h('i', { style: 'width:0%' }), yazi = h('span', { class: 'muted' });
+      const dur = h('button', { class: 'btn btn--sm', onclick: () => { durdur = true; } }, 'Durdur');
+      gecmis.replaceChildren(h('div', { class: 'card card__b', style: 'display:flex;gap:12px;align-items:center' }, h('div', { class: 'progress', style: 'flex:1' }, ilerleme), yazi, dur));
+      getirBtn.disabled = true;
+      for (let i = 0; i < secP.length && !durdur; i++) {
+        const p = secP[i]; yazi.textContent = `${i + 1} / ${secP.length} · ${p.name || ''}`; ilerleme.style.width = Math.round(i / secP.length * 100) + '%';
+        try {
+          if (!S.daireler[p.id]) S.daireler[p.id] = (await api.daireler(p.id)).slice().sort(daireSira);
+          const a = S.daireler[p.id].find(x => String(x.block) === blok && String(x.no) === no);
+          if (!a) { sat.push({ p, yok: true }); continue; }
+          const f = await fisAl(p.id, a.id);
+          sat.push({ p, a, r: f.r });
+        } catch (e) { sat.push({ p, hata: e.message }); }
+      }
+      getirBtn.disabled = false;
+      const ok = sat.filter(x => x.r && x.r.dogrulandi);
+      const enCok = Math.max(1, ...ok.map(x => x.r.odenecek || 0));
+      const satir = x => {
+        if (x.yok) return h('tr', null, h('td', null, x.p.name || ''), h('td', { colspan: 8, class: 'muted' }, 'Bu dönemde bu daire yok'));
+        if (x.hata) return h('tr', null, h('td', null, x.p.name || ''), h('td', { colspan: 8, class: 'muted' }, 'Fiş alınamadı: ' + x.hata));
+        const r = x.r;
+        if (!r.dogrulandi) return h('tr', null, h('td', null, x.p.name || ''), h('td', { colspan: 8, class: 'muted' }, 'Fiş okunamadı (sistem fişini "Fişler" ekranından açın)'));
+        return h('tr', { class: 'row' }, h('td', null, h('b', null, x.p.name || '')),
+          h('td', { class: 'n' }, h('div', { style: 'display:flex;align-items:center;gap:8px;justify-content:flex-end' }, h('span', { style: `display:inline-block;height:8px;border-radius:4px;background:var(--accent,#e8590c);width:${Math.max(4, Math.round(80 * (r.odenecek || 0) / enCok))}px` }), tl(r.odenecek))),
+          h('td', { class: 'n' }, tl(r.isinmaTl)), h('td', { class: 'n' }, tl(r.ortakTl)), h('td', { class: 'n' }, sayi(r.isinmaKwh, 0)), h('td', { class: 'n' }, sayi(r.kwhM2, 1)),
+          h('td', { class: 'n' }, tl(r.sicakTl)), h('td', { class: 'n' }, tl(r.sogukTl)), h('td', null, r.t.sonOdeme || ''));
+      };
+      const csv = () => {
+        const s2 = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const n2 = v => isFinite(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '';
+        const rows = [['Dönem', 'Ödenecek', 'Isınma', 'Ortak kullanım', 'Isınma kWh', 'kWh/m²', 'Sıcak su', 'Soğuk su', 'Son ödeme']].concat(ok.map(x => [x.p.name, n2(x.r.odenecek), n2(x.r.isinmaTl), n2(x.r.ortakTl), n2(x.r.isinmaKwh), n2(x.r.kwhM2), n2(x.r.sicakTl), n2(x.r.sogukTl), x.r.t.sonOdeme || '']));
+        indir(`daire-gecmisi-${blok}-${no}.csv`.replace(/[^\w.-]+/g, '-'), rows.map(r => r.map(s2).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+      };
+      const ilk = ok[ok.length - 1], sonu = ok[0];
+      const degisim = ilk && sonu && ilk !== sonu && ilk.r.odenecek ? Math.round((sonu.r.odenecek - ilk.r.odenecek) / ilk.r.odenecek * 100) : null;
+      gecmis.replaceChildren(h('div', { class: 'card' },
+        h('div', { class: 'tbar' }, h('b', null, `${blok} / ${no} · daire geçmişi`), h('span', { class: 'muted' }, `${ok.length} dönem okundu` + (degisim != null ? ` · ilk dönemden son döneme ödenecek tutar ${degisim > 0 ? '+' : ''}${degisim}%` : '')), h('span', { style: 'flex:1' }), h('button', { class: 'btn btn--sm', disabled: !ok.length, onclick: csv }, 'Excel için indir (CSV)')),
+        h('div', { class: 'tbl-wrap', style: 'max-height:none' }, h('table', null,
+          h('thead', null, h('tr', null, ...['Dönem', 'Ödenecek', 'Isınma', 'Ortak kullanım', 'Isınma kWh', 'kWh/m²', 'Sıcak su', 'Soğuk su', 'Son ödeme'].map((t, i) => h('th', { class: i && i < 8 ? 'n' : null }, t)))),
+          h('tbody', null, sat.map(satir)))),
+        h('p', { class: 'muted', style: 'font-size:12px;padding:0 16px 14px;margin:0' }, 'Değerler her dönemin sistem fişinden okunur. Daire, blok ve daire numarasıyla eşleştirilir.')));
+    }
+    getirBtn.addEventListener('click', daireGecmisi);
+    binaSec.addEventListener('change', binaYukle);
+    (async () => {
+      try {
+        const B = await binalarAl();
+        binaSec.replaceChildren(...B.map(b => h('option', { value: b.id, selected: b.id === S.gecmisSec.bid }, b.name || ('Bina #' + b.id))));
+        if (B.length) binaYukle(); else liste.replaceChildren(h('div', { class: 'empty' }, 'Bina bulunamadı.'));
+      } catch (e) { liste.replaceChildren(h('div', { class: 'note note--err' }, 'Binalar yüklenemedi. ' + e.message)); }
+    })();
+    return h('div', { class: 'wrap' },
+      h('div', { class: 'head' }, h('div', null, h('p', { class: 'eyebrow' }, 'Arşiv'), h('h1', null, 'Geçmiş dönemler'), h('p', { class: 'sub' }, 'Binanın tüm fatura dönemleri ve bir dairenin dönemler boyunca tutar ve tüketim geçmişi.'))),
+      h('div', { class: 'card card__b', style: 'display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px' }, secici('Bina', binaSec), secici('Daire', daireSec), secici('Dönem sayısı', adetSec), getirBtn),
+      gecmis, h('div', { style: 'height:16px' }), liste);
+  }
+
   /* ---------- OKUAI soru-cevap (OKUPAY kütüphanesi; sakin sayfasıyla aynı) ---------- */
-  function okuaiEkrani() {
-    crumb([{ ad: 'OKUAI asistan' }]);
+  /* ---------- ortak seçiciler: bina + dönem ---------- */
+  const donemSira = (a, b) => a.createdAt && b.createdAt ? new Date(b.createdAt) - new Date(a.createdAt) : b.id - a.id;
+  async function binalarAl() { if (!S.binalar) S.binalar = await api.binalar(); S.binalar.forEach(b => { S.bina[b.id] = b; }); return S.binalar; }
+  async function donemlerAl(bid) { S.donemListe = S.donemListe || {}; if (!S.donemListe[bid]) S.donemListe[bid] = (await api.donemler(bid)).slice().sort(donemSira); return S.donemListe[bid]; }
+  function secici(etiket, sec) { return h('label', { class: 'check', style: 'display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px;color:var(--muted)' }, etiket, sec); }
+
+  /* ---------- OKUAI: dönem analizi + şikâyet yanıtı (bina / dönem seçerek) ---------- */
+  function okuaiAnaliz() {
+    S.okuaiSec = S.okuaiSec || {};
+    const binaSec = h('select', { class: 'input', 'aria-label': 'Bina', style: 'min-width:220px' });
+    const donemSec = h('select', { class: 'input', 'aria-label': 'Dönem', style: 'min-width:220px' });
+    const alan = h('div', null);
+    async function donemYukle() {
+      const bid = +binaSec.value, pid = +donemSec.value; if (!bid || !pid) return;
+      S.okuaiSec = { bid, pid };
+      const p = (S.donemListe[bid] || []).find(x => x.id === pid) || { id: pid };
+      const ad = (S.bina[bid] && S.bina[bid].name) || ('Bina #' + bid);
+      const D = S.donem[pid] = Object.assign({}, p, { binaAd: ad, binaId: bid });
+      alan.replaceChildren(h('p', { class: 'muted' }, 'Daireler yükleniyor…'));
+      try {
+        if (!S.daireler[pid]) S.daireler[pid] = (await api.daireler(pid)).slice().sort(daireSira);
+        alan.replaceChildren(
+          h('div', { class: 'note', style: 'margin-bottom:14px' }, 'Dönemin fişlerini okuyun, sonra şikâyet eden daireye tıklayın: sakinin şikâyetini yazıp "OKUAI ile yanıtla" deyin. Yanıtları rapora ekleyip PDF veya Word olarak indirebilirsiniz.'),
+          analizAlani(pid, D));
+      } catch (e) { alan.replaceChildren(h('div', { class: 'note note--err' }, 'Daireler yüklenemedi. ' + e.message)); }
+    }
+    async function donemDoldur() {
+      const bid = +binaSec.value; donemSec.replaceChildren(h('option', { value: '' }, 'Yükleniyor…'));
+      try {
+        const P = await donemlerAl(bid);
+        donemSec.replaceChildren(...(P.length ? P.map(p => h('option', { value: p.id, selected: p.id === S.okuaiSec.pid }, `${p.name || 'Dönem #' + p.id}${p.isAccepted ? '' : ' (onay bekliyor)'}`)) : [h('option', { value: '' }, 'Bu binada dönem yok')]));
+        if (P.length) donemYukle(); else alan.replaceChildren();
+      } catch (e) { donemSec.replaceChildren(h('option', { value: '' }, 'Dönemler yüklenemedi')); }
+    }
+    binaSec.addEventListener('change', () => { S.okuaiSec.pid = null; donemDoldur(); });
+    donemSec.addEventListener('change', donemYukle);
+    (async () => {
+      try {
+        const B = await binalarAl();
+        binaSec.replaceChildren(...B.map(b => h('option', { value: b.id, selected: b.id === S.okuaiSec.bid }, b.name || ('Bina #' + b.id))));
+        if (B.length) donemDoldur(); else alan.replaceChildren(h('div', { class: 'empty' }, 'Bina bulunamadı.'));
+      } catch (e) { alan.replaceChildren(h('div', { class: 'note note--err' }, 'Binalar yüklenemedi. ' + e.message)); }
+    })();
+    return h('div', null, h('div', { class: 'card card__b', style: 'display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px' }, secici('Bina', binaSec), secici('Dönem', donemSec)), alan);
+  }
+
+  function okuaiEkrani(sekme) {
+    crumb([{ ad: 'OKUAI asistan' }, { ad: sekme === 'sor' ? 'Soru-cevap' : 'Dönem analizi ve şikâyet yanıtı' }]);
+    const sekmeler = h('div', { class: 'tabs', role: 'navigation', 'aria-label': 'OKUAI sekmeleri' },
+      h('button', { class: sekme !== 'sor' ? 'on' : '', onclick: () => git('/okuai') }, 'Dönem analizi · şikâyet yanıtı'),
+      h('button', { class: sekme === 'sor' ? 'on' : '', onclick: () => git('/okuai/sor') }, 'Soru-cevap'));
+    if (sekme !== 'sor') return h('div', { class: 'wrap' },
+      h('div', { class: 'head' }, h('div', null, h('p', { class: 'eyebrow' }, 'Dijital asistan'), h('h1', null, 'OKUAI'), h('p', { class: 'sub' }, 'Bina ve dönem seçin; dönem analizini görün, şikâyetlere OKUAI ile yanıt verin ve raporlayın.'))),
+      sekmeler, okuaiAnaliz());
+    return okuaiSoru(sekmeler);
+  }
+  function okuaiSoru(sekmeler) {
     const soru = h('textarea', { placeholder: 'Örnek: Evde yoktum, neden fatura geldi?', 'aria-label': 'Soru' });
     const sonuc = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
     const oneriler = h('div', { class: 'sugg' });
@@ -608,13 +760,14 @@
     oneriler.replaceChildren(...baslangic.map(s => h('button', { onclick: () => { soru.value = s; sor(); } }, s)));
     return h('div', { class: 'wrap' },
       h('div', { class: 'head' }, h('div', null, h('p', { class: 'eyebrow' }, 'Dijital asistan'), h('h1', null, 'OKUAI'), h('p', { class: 'sub' }, 'Isı ve su gider paylaşımıyla ilgili soruları OKUPAY kütüphanesinden yanıtlar' + (KUT ? ` (${sayi(KUT.sayi())} kayıt).` : '.')))),
+      sekmeler,
       h('div', { class: 'ai' },
         h('div', { class: 'card card__b', style: 'display:flex;flex-direction:column;gap:14px' },
           h('div', { class: 'ask' }, soru, h('button', { class: 'btn btn--p', onclick: sor, style: 'height:46px' }, 'Sor')),
           sonuc),
         h('div', { class: 'card card__b', style: 'display:flex;flex-direction:column;gap:10px;align-self:start' },
           h('h2', { style: 'margin:0;font-size:15px' }, 'Hazır sorular'), oneriler,
-          h('p', { class: 'muted', style: 'font-size:12px;margin:6px 0 0' }, 'Bir sakinin şikâyetini yanıtlamak için: Binalar › dönem › Dönem analizi sekmesinde daireye tıklayın. Yanıtları raporlayıp PDF veya Word olarak indirebilirsiniz.'))));
+          h('p', { class: 'muted', style: 'font-size:12px;margin:6px 0 0' }, 'Bir sakinin şikâyetini yanıtlamak için üstteki "Dönem analizi · şikâyet yanıtı" sekmesinde bina ve dönemi seçip daireye tıklayın.'))));
   }
 
   ciz();
