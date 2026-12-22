@@ -156,7 +156,7 @@
         h('a', { class: 'nav' + (aktif === 'bina' ? ' on' : ''), href: '#/' }, svg(IC.bina), 'Binalar ve dönemler'),
         h('a', { class: 'nav' + (aktif === 'gecmis' ? ' on' : ''), href: '#/gecmis' }, svg(IC.gecmis), 'Geçmiş dönemler'),
         h('a', { class: 'nav' + (aktif === 'okuai' ? ' on' : ''), href: '#/okuai' }, svg(IC.ai), 'OKUAI asistan'),
-        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.4'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
+        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.5'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
       h('div', { class: 'main' },
         h('header', { class: 'top' }, crumbEl, h('div', { class: 'top__right' }, kim, h('button', { class: 'btn btn--sm', onclick: () => cikis() }, svg(IC.cik), 'Çıkış'))),
         h('main', { class: 'content' }, icerik))));
@@ -567,11 +567,22 @@
     turCiz();
     const cikti = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
     function uret() {
+      const metin = sikayet.value.trim();
+      if (!metin) { cikti.replaceChildren(h('div', { class: 'note note--warn' }, 'Önce sakinin şikâyetini yazın veya yapıştırın, sonra "OKUAI ile yanıtla"ya basın.')); sikayet.focus(); return; }
+      if (!secTur.size && AI.turBul) AI.turBul(metin).slice(0, 3).forEach(t => { if (t.id !== 'diger') secTur.add(t.id); });
+      turCiz();
       const turIds = secTur.size ? [...secTur] : ['yuksek'];
       let c;
       try { c = AI.cevapYaz(an, turIds, {}); } catch (e) { cikti.replaceChildren(h('div', { class: 'note note--err' }, 'Yanıt üretilemedi: ' + e.message)); return; }
-      const cevap = sakinMetni(c.cevap);
-      const ilgili = KUT && sikayet.value.trim() ? KUT.ara(sikayet.value, 3).map(x => ({ s: x.e.s, y: x.e.y, kaynak: KUT.kaynakAd(x.e.k) })) : [];
+      const ilgili = KUT ? KUT.ara(metin, 3).map(x => ({ s: x.e.s, y: x.e.y, k: x.e.k, kaynak: KUT.kaynakAd(x.e.k) })) : [];
+      const kisaKayit = KUT ? (KUT.ara(metin, 8).find(x => x.e.k === 'ADA' || x.e.k === 'SSS') || null) : null;
+      // Yanıt şikâyete göre başlar: kütüphanedeki en uygun kısa yanıt, ardından dairenin dönem verisiyle ayrıntılı açıklama
+      let govdeMetin = sakinMetni(c.cevap);
+      if (kisaKayit) {
+        const kisa = kisaKayit.e.y.trim();
+        govdeMetin = govdeMetin.replace(/^Sayın sakinimiz,\s*/, `Sayın sakinimiz,\n\nİlettiğiniz konu: "${metin.length > 220 ? metin.slice(0, 220) + '…' : metin}"\n\nKısa yanıt: ${kisa}\n\nAyrıntılı açıklama:\n`);
+      }
+      const cevap = govdeMetin;
       const kayit = { pid, daire: `${a.block} / ${a.no}`, adSoyad: a.fullName || '', donem: D.name || '', odenecek: r.t.odenecek, metin: sikayet.value.trim(), turAd: turIds.map(id => (TURLER.find(t => t.id === id) || {}).ad || id).join(', '), cevap, ilgili, tarih: bugun() };
       const ekle = h('button', { class: 'btn btn--sm' }, 'Dönem raporuna ekle');
       ekle.addEventListener('click', () => { S.sikayetler.push(kayit); ekle.disabled = true; ekle.textContent = 'Rapora eklendi'; document.querySelectorAll(`[data-skrapor="${pid}"]`).forEach(b => { const n = S.sikayetler.filter(x => x.pid === pid).length; b.disabled = !n; b.textContent = `Şikâyet raporu (${n})`; }); toast(`Dönem raporunda ${S.sikayetler.filter(x => x.pid === pid).length} şikâyet var`); });
@@ -580,14 +591,16 @@
         h('div', { class: 'pre' }, cevap),
         ilgili.length ? h('details', null, h('summary', { style: 'cursor:pointer;font-weight:600' }, `Kütüphaneden ilgili bilgi (${ilgili.length})`), ...ilgili.map(x => h('div', { class: 'res', style: 'margin-top:8px' }, h('div', { class: 'res__src' }, x.kaynak), h('p', { style: 'font-weight:600;margin:0 0 4px' }, x.s), h('p', { style: 'margin:0' }, x.y)))) : null,
         h('p', { class: 'muted', style: 'font-size:12px;margin:0' }, 'OKUAI yalnız sistemdeki tutarları okur ve karşılaştırır; tutar üretmez. Göndermeden önce kontrol edin. Komşu daire bilgisi sakine iletilmez.'));
+      cikti.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('OKUAI yanıtı hazırlandı');
     }
     govde.append(
       h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('span', { class: 'chip chip--' + (an.durum === 'A' ? 'ok' : an.durum === 'D' ? 'err' : 'warn') }, an.durumAd || an.durum), h('span', { class: 'muted', style: 'font-size:13px' }, an.plan || '')),
       h('h3', { style: 'margin:4px 0 0;font-size:15px' }, 'Sakinin şikâyeti'), sikayet,
       h('div', { class: 'muted', style: 'font-size:12px' }, 'Şikâyet türü (metinden otomatik seçilir, değiştirebilirsiniz):'), turKutu,
-      h('div', null, h('button', { class: 'btn btn--p', onclick: uret }, 'OKUAI ile yanıtla')),
+      h('div', null, (() => { const b = h('button', { class: 'btn btn--p', type: 'button' }, 'OKUAI ile yanıtla'); b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Hazırlanıyor…'; setTimeout(() => { try { uret(); } finally { b.disabled = false; b.textContent = 'OKUAI ile yanıtla'; } }, 30); }); return b; })()),
       cikti);
-    uret();
+    cikti.append(h('div', { class: 'note' }, 'Sakinin şikâyetini yazın, şikâyet türünü kontrol edin ve "OKUAI ile yanıtla"ya basın.'));
   }
 
   /* ---------- Geçmiş dönemler: bina dönem listesi + daire geçmişi ---------- */
