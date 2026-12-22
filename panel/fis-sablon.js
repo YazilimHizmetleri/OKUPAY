@@ -83,16 +83,11 @@
   // Hesap satırı fişin kendi rakamlarından: daire m² × (daire kWh ÷ m²) = daire kWh. Rakam yoksa satır basılmaz.
   function hesapM2(r) { return r.m2 > 0 && r.isinmaKwh > 0 ? `Hesap: ${sayiTr(r.m2, 0)} m² × ${sayiTr(r.isinmaKwh / r.m2, 2)} kWh/m² ≈ ${sayiTr(r.isinmaKwh, 2)} kWh` : ''; }
   function notKutu(bas, govde, hesap, son) { return `<div class="okf-emsal okf-blk"><div class="okf-b">${bas}</div>${govde}${hesap ? `<div style="margin:${m(4)} 0;font-weight:700">${e(hesap)}</div>` : ' '}${son} ${BILGI}</div>`; }
+  // Tek genel sayaç uyarısı: yöntem fişten bilinmediği için formülsüz. Otomatik (tüketim 0 + pay 15 °C'den) veya panelde işaretlenince basılır.
   function yontemNotu(r, o) {
-    const y = o.yontem || (o.emsal ? 'ortalama' : '');
-    const degis = 'Sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz.';
-    if (y === 'ortalama' || y === 'otoemsal') return notKutu('SAYAÇ OKUNAMADI · BİNA ORTALAMASI', 'Sayacınız bu dönem okunamadığı için tüketiminiz, Yönetmeliğin 11. maddesi ve site yönetiminizin onayı uyarınca binanın m² başına ortalama tüketimi esas alınarak belirlenmiştir.', hesapM2(r), degis);
-    if (y === 'enyuksek') return notKutu('SAYAÇ DEĞİŞTİRİLMEDİ · EN YÜKSEK TÜKETİM', 'Sayacınızın değiştirilmesi daha önce bildirilmesine rağmen değişim yapılmadığı için tüketiminiz, site yönetiminizin onayıyla binadaki en yüksek m² başına tüketim esas alınarak belirlenmiştir.', hesapM2(r), 'Fazla ödeme yapmamak için sayacınızı en kısa sürede değiştirmenizi öneririz.');
-    if (y === 'gecenyil') return notKutu('SAYAÇ OKUNAMADI · GEÇEN YIL AYNI DÖNEM', 'Sayacınız bu dönem okunamadığı için tüketiminiz, site yönetiminizin onayıyla dairenizin geçen yılın aynı dönemindeki tüketimi esas alınarak belirlenmiştir.', r.isinmaKwh > 0 ? `Esas alınan tüketim: ${sayiTr(r.isinmaKwh, 2)} kWh` : '', degis);
-    if (y === 'asgari') return notKutu('ASGARİ ISINMA ESAS ALINDI', 'Sayacınızdan bu dönem değer alınamadığı için ısınma payınız, Yönetmelik gereği binanız için onaylanan yöntemle 15&nbsp;°C asgari ısınma esas alınarak belirlenmiştir.', r.t.asgariFark && /\d/.test(r.t.asgariFark) ? `Hesap: asgari ısınma ${r.t.asgariFark}` : '', 'Dairenizde ısınma kullandığınız hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz.');
-    // '' veya 'okunan': tüketim 0 ve pay tamamen 15 °C'den geliyorsa otomatik not
-    if (asgariNot(r)) return notKutu('ISINMA TÜKETİMİ ÖLÇÜLMEDİ · ASGARİ ISINMA', 'Bu dönem sayacınızda ısınma tüketimi ölçülmemiştir. Isınma payınız, Yönetmelik gereği binanız için onaylanan yöntemle 15&nbsp;°C asgari ısınma esas alınarak belirlenmiştir.', '', 'Dairenizde ısınma kullandığınız hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz.');
-    return '';
+    const elle = !!(o.uyari || o.emsal || o.yontem);
+    if (!elle && !asgariNot(r)) return '';
+    return `<div class="okf-emsal okf-blk"><div class="okf-b">SAYAÇ BİLGİSİ · ÖNEMLİ</div>Bu dönem sayacınızdan tüketim ölçülememiş veya okunamamıştır. Bu nedenle payınız, Yönetmelik ve site yönetiminizin onayı doğrultusunda binanız için onaylanan yöntemle (asgari ısınma veya emsal tüketim) belirlenmiştir. Dairenizde kullanım olduğu hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz. ${BILGI}</div>`;
   }
   function render(r, opts) {
     const t = r.t, o = opts || {};
