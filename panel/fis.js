@@ -175,6 +175,7 @@
           const eski = r[a], top = l.reduce((t, x) => t + x[0], 0);
           r.t[a + 'Konsol'] = r.t[a];
           r[a] = Math.round((eski - top) * 100) / 100; r.t[a] = kur(r[a]);
+          if (l.every(x => x[1] === 'fark bedeli')) return;   // fark ısınmanın içinde gösterilir; not gerekmez
           notlar.push(`${ad[a]} kalemi sistem fişinde ${r.t[a + 'Konsol']} (${l.map(x => x[1]).join(' ve ')} dahil) görünüyordu; ${l.map(x => x[1]).join(' ve ')} ayrı satırda olduğu için ${r.t[a]} olarak gösterildi.`);
         });
         r.kalemToplam = Math.round((r.kalemToplam - dus.reduce((t, x) => t + x[1], 0)) * 100) / 100;
