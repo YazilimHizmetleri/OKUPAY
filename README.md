@@ -1,7 +1,7 @@
 # OKUPAY · Isı Gider Paylaşım ve Tasarruf Kılavuzu
 
 Isı gider paylaşım bildirimlerindeki (termal fiş) QR kodun açtığı sakin sayfası.
-Yayın adresi: https://aliozgenc61.github.io/OKUPAY/
+Yayın adresi: https://yazilimhizmetleri.github.io/OKUPAY/
 
 - `index.html` — tek sayfa: OKUAI arama ("Ne aramıştınız?"), fişi tanıma, "Fişimi açıkla", tasarruf, SSS, acil durum, iletişim.
 - `kilavuz.pdf` — indirilebilir kılavuz (A5).
