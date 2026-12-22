@@ -71,15 +71,17 @@
   const alt = metin => metin ? `<div class="okf-s">${metin}</div>` : '';
   const carpim = (a, b) => (a && b) ? `${e(a)} × ${e(b)}` : e(a || '');
 
+  // Otomatik not: ısınma tüketimi 0 ve payın tamamı 15&nbsp;°C asgari ısınmadan (fark bedeli > 0) → yalnız ısıtma döneminde oluşur
+  const asgariNot = r => !(r.isinmaKwh > 0) && r.farkTl > 0.004;
   function render(r, opts) {
     const t = r.t, o = opts || {};
     const donem = t.donemBaslik || t.donem;
-    // Isınma = tüketim + 15 °C asgari ısınma payı (fark bedeli); fark ayrı satır olmaz, altında açıklanır
+    // Isınma = tüketim + 15&nbsp;°C asgari ısınma payı (fark bedeli); fark ayrı satır olmaz, altında açıklanır
     const kur = x => (Math.round(x * 100) / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
     const fark = r.farkTl > 0.004 ? r.farkTl : 0;
     const isinmaGoster = fark ? kur((r.isinmaTl || 0) + fark) : (t.isinmaTl || '0,00 ₺');
     const tuketimAlt = t.isinmaKwh && t.isinmaBirim ? `${e(t.isinmaKwh)} × ${e(t.isinmaBirim)}${fark ? ' = ' + e(kur(r.isinmaTl || 0)) : ''}` : (fark ? 'Tüketim: ' + e(kur(r.isinmaTl || 0)) : '');
-    const isAlt = [tuketimAlt, fark ? `15 °C asgari ısınma payı${t.asgariFark ? ' (' + e(t.asgariFark) + ')' : ''}: ${e(kur(fark))}` : ''].filter(Boolean).join('<br>');
+    const isAlt = [tuketimAlt, fark ? `15&nbsp;°C asgari ısınma payı${t.asgariFark ? ' (' + e(t.asgariFark) + ')' : ''}: ${e(kur(fark))}` : ''].filter(Boolean).join('<br>');
     const sayacSatir = r.sayaclar.map(s => `<tr><td>${e(s.no)}</td><td>${e(s.tip)}</td><td class="okf-n">${e(s.ilk)}</td><td class="okf-n">${e(s.son)}</td></tr>`).join('');
     const bina = [['İlk okuma', t.ilkOkuma], ['Son okuma', t.sonOkuma], ['Düzenleme tarihi', t.tarih], ['Yakıt faturası', t.yakitFat], ['Ortak kullanım toplamı', t.ortakKul], ['Bina toplam tüketimi', t.toplamTuk], ['Kapalı alan', t.kapaliAlan], ['Bölge / katsayı', t.bolge], ['Bina ort. tüketim', t.ortTuk], ['En yüksek tüketim', t.enYukTuk]]
       .filter(x => x[1]).map(x => `<div class="okf-r"><span>${e(x[0])}</span><span class="okf-l"></span><b class="okf-n">${e(x[1])}</b></div>`).join('');
@@ -95,7 +97,7 @@ ${satir('Sıcak su', t.sicakTl || '0,00 ₺', 'okf-b')}${t.sicakM3 && r.sicakTl 
 ${satir('Soğuk su', t.sogukTl || '0,00 ₺', 'okf-b')}${t.sogukM3 && r.sogukTl > 0 ? alt(carpim(t.sogukM3, t.sogukBirim)) : ''}
 ${t.hizmetTl ? satir('Hizmet bedeli', t.hizmetTl, 'okf-b') : ''}${t.digerTl && (!t.hizmetTl || Math.abs(r.digerTl - r.hizmetTl) > 0.004) ? satir('Diğer giderler (toplam)', t.digerTl) : ''}
 <div class="okf-r okf-b" style="border-top:${m(3)} solid #000;margin-top:${m(6)};padding-top:${m(6)};font-size:${m(26)}"><span>TOPLAM</span><span class="okf-l"></span><span class="okf-n">${e(t.odenecek)}</span></div></div>
-${o.emsal ? `<div class="okf-emsal okf-blk"><div class="okf-b">SAYAÇ OKUNAMADI · EMSAL</div>Sayacınız bu dönem okunamadığı için gider payınız, Yönetmeliğin 11. maddesi ve site yönetiminizin onayı uyarınca binanın metrekare başına ortalama tüketimi esas alınarak hesaplanmıştır. Sayacınız onarıldığında gerçek tüketiminizle mahsuplaştırma yapılacaktır.</div>` : ''}
+${o.emsal ? `<div class="okf-emsal okf-blk"><div class="okf-b">SAYAÇ OKUNAMADI · BİNA ORTALAMASI</div>Sayacınız bu dönem okunamadığı için gider payınız, Yönetmeliğin 11. maddesi ve site yönetiminizin onayı uyarınca binanın metrekare başına ortalama tüketimi esas alınarak belirlenmiştir. Sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz. Bilgi: 0850 242 04 61</div>` : (asgariNot(r) ? `<div class="okf-emsal okf-blk"><div class="okf-b">ISINMA TÜKETİMİ ÖLÇÜLMEDİ · ASGARİ ISINMA</div>Bu dönem sayacınızda ısınma tüketimi ölçülmemiştir. Isınma payınız, Yönetmelik gereği binanız için onaylanan yöntemle 15&nbsp;°C asgari ısınma esas alınarak belirlenmiştir. Dairenizde ısınma kullandığınız hâlde sayacınız tüketim göstermiyorsa sayacınızın kontrol edilmesini ve gerekirse değiştirilmesini öneririz. Bilgi: 0850 242 04 61</div>` : '')}
 <div class="okf-blk"><div class="okf-h">SAYAÇ BİLGİSİ</div><table class="okf-t"><tr><th>No</th><th>Tip</th><th>İlk Endeks</th><th>Son Endeks</th></tr>${sayacSatir}</table></div>
 ${bina ? `<div class="okf-blk" style="font-size:${m(19)}"><div class="okf-h">BİNA VE DÖNEM BİLGİLERİ</div>${bina}</div>` : ''}
 <div class="okf-kutu okf-ai"><div style="width:${m(130)};flex:none">${ROBOT}<div class="okf-pill">OKUAI</div></div><div class="okf-vr"></div><div style="flex:1"><div class="okf-baslik">OKUAI • DİJİTAL ASİSTAN</div><div style="font-size:${m(20)}">Faturalarınız ve sayaç işlemleriniz hakkında bilgi almak, merak ettiklerinize kolayca yanıt bulmak için <b>OKUAI yanınızda.</b></div></div></div>
@@ -110,5 +112,5 @@ ${bina ? `<div class="okf-blk" style="font-size:${m(19)}"><div class="okf-h">Bİ
     return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${e(r.baslikEtiketi || 'Isı Giderleri Paylaşım Bildirimi')}</title><style>${r.basStil || ''}</style><style>${css()}</style></head><body>${govde}</body></html>`;
   }
 
-  root.OKUPAY_SABLON = { render, okuaiAdres };
+  root.OKUPAY_SABLON = { render, okuaiAdres, asgariNot };
 })(typeof self !== 'undefined' ? self : this);

@@ -156,7 +156,7 @@
         h('a', { class: 'nav' + (aktif === 'bina' ? ' on' : ''), href: '#/' }, svg(IC.bina), 'Binalar ve dönemler'),
         h('a', { class: 'nav' + (aktif === 'gecmis' ? ' on' : ''), href: '#/gecmis' }, svg(IC.gecmis), 'Geçmiş dönemler'),
         h('a', { class: 'nav' + (aktif === 'okuai' ? ' on' : ''), href: '#/okuai' }, svg(IC.ai), 'OKUAI asistan'),
-        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.2'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
+        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.3'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
       h('div', { class: 'main' },
         h('header', { class: 'top' }, crumbEl, h('div', { class: 'top__right' }, kim, h('button', { class: 'btn btn--sm', onclick: () => cikis() }, svg(IC.cik), 'Çıkış'))),
         h('main', { class: 'content' }, icerik))));
@@ -308,8 +308,8 @@
         const f = S.fisler[fisKey(pid, a.id)];
         const tr = h('tr', { class: 'row' + (secili.has(a.id) ? ' sel' : '') },
           h('td', { style: 'width:36px' }, cb), h('td', null, h('b', null, `${a.block || ''} / ${a.no || ''}`)), h('td', { class: 'name' }, a.fullName || ''),
-          h('td', null, f ? h('span', { class: 'chip ' + (f.r.dogrulandi ? 'chip--ok' : 'chip--warn') }, f.r.dogrulandi ? 'Yeni formata uygun' : 'Sistem formatı basılır') : h('span', { class: 'muted' }, '—')),
-          h('td', { title: 'Sayacı okunamayan dairenin fişine emsal notu ekler' }, h('label', { class: 'check' }, em, 'Emsal notu')),
+          h('td', null, f ? h('span', { class: 'chip ' + (f.r.dogrulandi ? 'chip--ok' : 'chip--warn') }, f.r.dogrulandi ? 'Yeni formata uygun' : 'Sistem formatı basılır') : h('span', { class: 'muted' }, '—'), f && f.r.dogrulandi && SABLON.asgariNot && SABLON.asgariNot(f.r) && !emsal.has(a.id) ? h('span', { class: 'chip', style: 'margin-left:6px', title: 'Isınma tüketimi 0; fişe otomatik asgari ısınma notu eklenir' }, 'Asgari ısınma notu') : null),
+          h('td', { title: 'Sayacı okunamayan dairenin fişine "Sayaç okunamadı · bina ortalaması" notu ekler' }, h('label', { class: 'check' }, em, 'Emsal notu')),
           h('td', { class: 'n' }, h('button', { class: 'btn btn--sm', onclick: () => onizle([a]) }, 'Önizle')));
         return tr;
       }) : [h('tr', null, h('td', { colspan: 6, class: 'empty' }, 'Aramaya uygun daire yok.'))]));
