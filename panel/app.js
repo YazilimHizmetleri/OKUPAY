@@ -156,7 +156,7 @@
         h('a', { class: 'nav' + (aktif === 'bina' ? ' on' : ''), href: '#/' }, svg(IC.bina), 'Binalar ve dönemler'),
         h('a', { class: 'nav' + (aktif === 'gecmis' ? ' on' : ''), href: '#/gecmis' }, svg(IC.gecmis), 'Geçmiş dönemler'),
         h('a', { class: 'nav' + (aktif === 'okuai' ? ' on' : ''), href: '#/okuai' }, svg(IC.ai), 'OKUAI asistan'),
-        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.1'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
+        h('div', { class: 'side__foot' }, (window.printerApi && window.printerApi.web ? 'Yönetici Paneli · Web' : 'Yönetici Paneli 0.4.2'), h('br'), 'Müşteri Hizmetleri', h('br'), '0850 242 04 61')),
       h('div', { class: 'main' },
         h('header', { class: 'top' }, crumbEl, h('div', { class: 'top__right' }, kim, h('button', { class: 'btn btn--sm', onclick: () => cikis() }, svg(IC.cik), 'Çıkış'))),
         h('main', { class: 'content' }, icerik))));

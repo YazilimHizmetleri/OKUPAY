@@ -150,18 +150,36 @@
     // Konsol kuralı (Robot engine.decompose ile aynı): hotWaterCost = SICAK SU + ORTAK KULLANIM; sıcak su yoksa ortak
     // kullanım ISINMA kalemine gömülür. Sistem fişi bu birleşik tutarı basıp ortak kullanımı ayrıca da gösterirse
     // kalemler ortak kullanım kadar fazla çıkar → ortak kullanımı gömülü kalemden düş. Ödenecek tutara dokunulmaz.
+    // Konsol kuralı (Robot engine.decompose ile aynı): heatingCost = ISINMA + FARK BEDELİ; hotWaterCost = SICAK SU + ORTAK KULLANIM
+    // (sıcak su yoksa ortak kullanım ISINMA'ya gömülür). Sistem fişi birleşik tutarı basıp gömülü kalemi ayrıca da gösterirse
+    // kalemler o kadar fazla çıkar → gömülü kalemi ait olduğu satırdan düş. Ödenecek tutara dokunulmaz.
     r.duzeltme = '';
-    if (!r.toplamTutuyor && isFinite(r.odenecek) && r.ortakTl > 0 && Math.abs(r.kalemToplam - r.ortakTl - r.odenecek) <= 1) {
+    if (!r.toplamTutuyor && isFinite(r.odenecek)) {
       const kur = x => (Math.round(x * 100) / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
-      const alan = r.sicakTl >= r.ortakTl - 0.005 ? 'sicak' : (r.isinmaTl >= r.ortakTl - 0.005 ? 'isinma' : '');
-      if (alan) {
-        const k = alan + 'Tl', eski = r[k];
-        r.t[k + 'Konsol'] = r.t[k];
-        r[k] = Math.round((eski - r.ortakTl) * 100) / 100;
-        r.t[k] = kur(r[k]);
-        r.kalemToplam = Math.round((r.kalemToplam - r.ortakTl) * 100) / 100;
+      const fark = r.farkTl > 0 ? r.farkTl : 0, ortak = r.ortakTl > 0 ? r.ortakTl : 0, fazla = r.kalemToplam - r.odenecek;
+      const yakin = v => v > 0 && Math.abs(fazla - v) <= 1;
+      const dus = []; // [alan, tutar, ad]
+      if (yakin(fark) && r.isinmaTl >= fark - 0.005) dus.push(['isinmaTl', fark, 'fark bedeli']);
+      else if (yakin(ortak)) { const a = r.sicakTl >= ortak - 0.005 ? 'sicakTl' : (r.isinmaTl >= ortak - 0.005 ? 'isinmaTl' : ''); if (a) dus.push([a, ortak, 'ortak kullanım']); }
+      else if (yakin(fark + ortak) && r.isinmaTl >= fark - 0.005) {
+        dus.push(['isinmaTl', fark, 'fark bedeli']);
+        const a = r.sicakTl >= ortak - 0.005 ? 'sicakTl' : (r.isinmaTl - fark >= ortak - 0.005 ? 'isinmaTl' : '');
+        if (a) dus.push([a, ortak, 'ortak kullanım']); else dus.length = 0;
+      }
+      if (dus.length) {
+        const notlar = [];
+        const ad = { isinmaTl: 'Isınma', sicakTl: 'Sıcak su' };
+        const gruplu = {};
+        dus.forEach(([a, v, n]) => { (gruplu[a] = gruplu[a] || []).push([v, n]); });
+        Object.entries(gruplu).forEach(([a, l]) => {
+          const eski = r[a], top = l.reduce((t, x) => t + x[0], 0);
+          r.t[a + 'Konsol'] = r.t[a];
+          r[a] = Math.round((eski - top) * 100) / 100; r.t[a] = kur(r[a]);
+          notlar.push(`${ad[a]} kalemi sistem fişinde ${r.t[a + 'Konsol']} (${l.map(x => x[1]).join(' ve ')} dahil) görünüyordu; ${l.map(x => x[1]).join(' ve ')} ayrı satırda olduğu için ${r.t[a]} olarak gösterildi.`);
+        });
+        r.kalemToplam = Math.round((r.kalemToplam - dus.reduce((t, x) => t + x[1], 0)) * 100) / 100;
         r.toplamTutuyor = Math.abs(r.kalemToplam - r.odenecek) <= 1;
-        r.duzeltme = (alan === 'sicak' ? 'Sıcak su' : 'Isınma') + ' kalemi sistem fişinde ' + r.t[k + 'Konsol'] + ' (ortak kullanım dahil) görünüyordu; ortak kullanım ayrı satırda olduğu için ' + r.t[k] + ' olarak gösterildi.';
+        r.duzeltme = notlar.join(' ');
       }
     }
     const zorunlu = ['aboneNo', 'blok', 'daire', 'isinmaTl', 'ortakTl', 'mesken', 'odenecek', 'sonOdeme'];

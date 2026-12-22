@@ -74,7 +74,7 @@
   function render(r, opts) {
     const t = r.t, o = opts || {};
     const donem = t.donemBaslik || t.donem;
-    const isAlt = [carpim(t.isinmaKwh, t.isinmaBirim), t.yontem ? 'Yöntem ' + e(t.yontem) : '', t.asgariFark ? 'Asgari fark ' + e(t.asgariFark) : '', t.farkTl ? 'Fark bedeli ' + e(t.farkTl) : ''].filter(Boolean).join(' · ');
+    const isAlt = [carpim(t.isinmaKwh, t.isinmaBirim), t.yontem ? 'Yöntem ' + e(t.yontem) : '', t.asgariFark ? 'Asgari fark ' + e(t.asgariFark) : ''].filter(Boolean).join(' · ');
     const sayacSatir = r.sayaclar.map(s => `<tr><td>${e(s.no)}</td><td>${e(s.tip)}</td><td class="okf-n">${e(s.ilk)}</td><td class="okf-n">${e(s.son)}</td></tr>`).join('');
     const bina = [['İlk okuma', t.ilkOkuma], ['Son okuma', t.sonOkuma], ['Düzenleme tarihi', t.tarih], ['Yakıt faturası', t.yakitFat], ['Ortak kullanım toplamı', t.ortakKul], ['Bina toplam tüketimi', t.toplamTuk], ['Kapalı alan', t.kapaliAlan], ['Bölge / katsayı', t.bolge], ['Bina ort. tüketim', t.ortTuk], ['En yüksek tüketim', t.enYukTuk]]
       .filter(x => x[1]).map(x => `<div class="okf-r"><span>${e(x[0])}</span><span class="okf-l"></span><b class="okf-n">${e(x[1])}</b></div>`).join('');
@@ -85,7 +85,7 @@
 <div class="okf-id okf-blk"><div>Blok / Daire : <b style="font-size:${m(23)}">${e(t.blok)} / ${e(t.daire)}</b></div><div class="okf-sep"></div><div>Mesken Alanı : <b>${e(t.mesken)}</b></div><div>Abone No : <b style="font-size:${m(23)}">${e(t.aboneNo)}</b></div><div>Ad Soyad : <b>${e(t.adSoyad)}</b></div></div>
 <div class="okf-blk"><div class="okf-h">TUTAR DÖKÜMÜ</div>
 ${satir('Isınma (tüketim)', t.isinmaTl, 'okf-b')}${alt(isAlt)}
-${satir('Ortak kullanım', t.ortakTl, 'okf-b')}${alt(carpim(t.mesken, t.ortakBirim))}
+${r.farkTl > 0.004 ? satir('Fark bedeli (asgari ısınma)', /₺/.test(t.farkTl) ? t.farkTl : t.farkTl + ' ₺', 'okf-b') : ''}${satir('Ortak kullanım', t.ortakTl, 'okf-b')}${alt(carpim(t.mesken, t.ortakBirim))}
 ${satir('Sıcak su', t.sicakTl || '0,00 ₺', 'okf-b')}${t.sicakM3 && r.sicakTl > 0 ? alt(carpim(t.sicakM3, t.sicakBirim)) : ''}
 ${satir('Soğuk su', t.sogukTl || '0,00 ₺', 'okf-b')}${t.sogukM3 && r.sogukTl > 0 ? alt(carpim(t.sogukM3, t.sogukBirim)) : ''}
 ${t.hizmetTl ? satir('Hizmet bedeli', t.hizmetTl, 'okf-b') : ''}${t.digerTl && (!t.hizmetTl || Math.abs(r.digerTl - r.hizmetTl) > 0.004) ? satir('Diğer giderler (toplam)', t.digerTl) : ''}
