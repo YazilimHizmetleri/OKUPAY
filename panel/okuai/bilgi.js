@@ -102,7 +102,7 @@
     { id: 'k2', konu: 'Asgari ısınma fark bedeli', ilgili: ['m5-6', 'm8-1'], etiket: ['hicKullanmadim', 'yuksek'],
       metin: 'Isınması 15 °C karşılığı asgari düzeyin altında kalan daireye, asgari düzeyle arasındaki tutar "fark bedeli" olarak eklenir. Hiç yakmayan daire de bu tutarı öder.' },
     { id: 'k3', konu: 'Okunamayan kalorimetre', ilgili: ['m11-1'], etiket: ['sayac', 'hicKullanmadim'],
-      metin: 'Kalorimetresi okunamayan daire için tüketim, Yönetmeliğin 11. maddesine göre ve site yönetiminin onayıyla belirlenir. Esas olarak binanın m² başına ortalama tüketimi kullanılır; gerekçesi belirtilerek dairenin geçen yılın aynı dönemindeki tüketimi de kullanılabilir. Sayaç onarılıp okunduğunda fark mahsup edilir.' },
+      metin: 'Kalorimetresi okunamayan daire için tüketim, Yönetmeliğin 11. maddesine göre ve site yönetiminin onayıyla belirlenir. Esas olarak binanın m² başına ortalama tüketimi kullanılır; gerekçesi belirtilerek dairenin geçen yılın aynı dönemindeki tüketimi de kullanılabilir. Sayaç değiştirilirse mahsup yapılmaz; onarılan sayaçtan o dönemin gerçek tüketimi okunabilirse fark mahsup edilir.' },
     { id: 'k4', konu: 'Sıcak su', ilgili: ['m8-4'], etiket: ['su'],
       metin: 'Sıcak su payı = sıcak su m³ × su birim fiyatı + sıcak suyu ısıtma payı (sıcak su m³ × yakıt birim fiyatı).' },
     { id: 'k5', konu: 'Yaz paylaşımı', ilgili: ['m8-4', 'm7-1'], etiket: ['su', 'ortak'],
